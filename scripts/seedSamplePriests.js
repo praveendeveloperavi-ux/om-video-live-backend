@@ -11,6 +11,7 @@ const path = require('path');
 const mongoose = require('mongoose');
 const connectDB = require('../src/config/db');
 const User = require('../src/models/User');
+const { storeSamplePhoto } = require('../src/seed/samplePriests');
 const Review = require('../src/models/Review');
 
 const PASSWORD = 'Priest@123';
@@ -18,12 +19,7 @@ const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`));
 const phoneArg = (arg('phone') || '').split('=')[1] || '';
 const phone = phoneArg ? '+91' + phoneArg.replace(/\D/g, '').slice(-10) : '';
 
-const PRIESTS = [
-  { photo: 'priest1.webp', name: 'Sri Venkatesh Sharma', email: 'venkatesh.sharma@sample.omvideo', p: { education: 'Veda Pandit, Agama Shastra', tradition: 'Smartha Tradition', poojasPerformed: 500, devoteesServed: 1200, weeklyDays: [0, 1, 2, 3, 4, 5, 6], experienceYears: 15, languages: ['Telugu', 'Sanskrit', 'Hindi'], geo: { lat: 17.4375, lng: 78.4483 }, city: 'Hyderabad', services: ['Ganapathi Pooja', 'Satyanarayana Vratham', 'Rudrabhishekam', 'Lakshmi Pooja'], bio: 'A highly experienced Vedic priest, known for conducting poojas with devotion and traditional Vedic rituals.' } },
-  { photo: 'priest2.webp', name: 'Sri Raghava Acharya', email: 'raghava.acharya@sample.omvideo', p: { education: 'Agama Shastra Pravina', tradition: 'Vaishnava Tradition', poojasPerformed: 820, devoteesServed: 2100, weeklyDays: [1, 2, 3, 4, 5, 6], experienceYears: 20, languages: ['Telugu', 'Kannada'], geo: { lat: 17.4399, lng: 78.4983 }, city: 'Hyderabad', services: ['Griha Pravesham', 'Satyanarayana Vratham', 'Navagraha Pooja'], bio: 'Performs house-warming and Navagraha poojas following Agama traditions.' } },
-  { photo: 'priest3.webp', name: 'Sri Krishna Kumar', email: 'krishna.kumar@sample.omvideo', p: { education: 'Krishna Yajurveda', tradition: 'Smartha Tradition', poojasPerformed: 310, devoteesServed: 900, weeklyDays: [0, 2, 4, 6], experienceYears: 12, languages: ['Telugu', 'Hindi'], geo: { lat: 17.4948, lng: 78.3996 }, city: 'Hyderabad', services: ['Lakshmi Pooja', 'Ganapathi Pooja', 'Vahana Pooja'], bio: 'Conducts family poojas and festival rituals with clear explanations in Telugu and Hindi.', isAvailable: false } },
-  { photo: 'priest4.webp', name: 'Sri Subrahmanya Sastry', email: 'subrahmanya.sastry@sample.omvideo', p: { education: 'Rigveda, Homa Vidhi', tradition: 'Shaiva Tradition', poojasPerformed: 260, devoteesServed: 640, weeklyDays: [1, 3, 5, 6], experienceYears: 8, languages: ['Tamil', 'Sanskrit', 'Telugu'], geo: { lat: 13.0339, lng: 80.2619 }, city: 'Chennai', services: ['Ayush Homam', 'Ganapathi Homam', 'Sudarshana Homam'], bio: 'Specialises in homams and Vedic chanting for health and new beginnings.' } },
-];
+const PRIESTS = require('../src/data/samplePriests');
 
 (async () => {
   try {
@@ -47,8 +43,6 @@ const PRIESTS = [
     // Older samples from the first version of this script
     await User.deleteMany({ role: 'priest', 'priestProfile.isSample': true, email: /@omvideo\.local$/ });
 
-    const uploads = path.join(__dirname, '..', 'uploads', 'priests');
-    fs.mkdirSync(uploads, { recursive: true });
 
     for (const s of PRIESTS) {
       // 1. registration (as on the priest portal)
@@ -60,10 +54,9 @@ const PRIESTS = [
         });
       }
       // profile + photo (as filled in on the priest portal)
-      const file = `sample-${s.photo}`;
-      fs.copyFileSync(path.join(__dirname, 'sample-priests', s.photo), path.join(uploads, file));
+      // photo stored in MongoDB (GridFS) so the live server can serve it; the name changes when the photo changes
       u.name = s.name;
-      u.avatar = `/uploads/priests/${file}`;
+      u.avatar = await storeSamplePhoto(s.photo);
       const prev = u.priestProfile?.toObject?.() || u.priestProfile || {};
       // rating + reviewCount come only from real reviews in the `reviews` collection
       const [agg] = await Review.aggregate([{ $match: { priest: u._id } }, { $group: { _id: null, avg: { $avg: '$rating' }, n: { $sum: 1 } } }]);

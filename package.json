@@ -12,7 +12,7 @@
     "fix:indexes": "node scripts/fixIndexes.js",
     "test:api": "node scripts/testApi.js",
     "setup": "node scripts/setupEnv.js --ask",
-    "postinstall": "node scripts/setupEnv.js",
+  
     "seed:priests": "node scripts/seedSamplePriests.js",
     "seed:temples": "node scripts/seedTemples.js"
   },

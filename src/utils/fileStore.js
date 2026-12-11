@@ -71,4 +71,14 @@ async function serve(req, res, next) {
   } catch (e) { next(e); }
 }
 
-module.exports = { storage, serve, has, remove, loadIndex, isLoaded: () => loaded };
+// Stores a file from memory (used for bundled starter images)
+function put(key, buffer, contentType) {
+  return new Promise((resolve, reject) => {
+    if (!ready()) return reject(new Error('Database is not connected'));
+    const up = bucket().openUploadStream(key, { contentType });
+    up.on('error', reject).on('finish', () => { known.add(key); resolve(key); });
+    up.end(buffer);
+  });
+}
+
+module.exports = { storage, serve, has, remove, put, loadIndex, isLoaded: () => loaded };

@@ -11,6 +11,7 @@ const Pooja = require('../models/Pooja');
 const POOJAS = require('../data/poojas');
 const Video = require('../models/Video');
 const VIDEOS = require('../data/videos');
+const { refreshSamplePriests } = require('./samplePriests');
 
 const LANGUAGES = [
   ['en', 'English', 'English', 'A'], ['hi', 'हिन्दी', 'Hindi', 'अ'], ['te', 'తెలుగు', 'Telugu', 'అ'],
@@ -67,6 +68,8 @@ async function ensureReferenceData() {
   }
   const total = Object.values(added).reduce((a, b) => a + b, 0);
   if (total) console.log('[seed] added reference data:', JSON.stringify(added));
+  // sample priests (if present): current photo in GridFS + empty details filled in
+  try { await refreshSamplePriests(); } catch (e) { console.error('[seed] sample priests:', e.message); }
 }
 
 module.exports = { ensureReferenceData };
