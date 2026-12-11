@@ -12,7 +12,11 @@
     "fix:indexes": "node scripts/fixIndexes.js",
     "test:api": "node scripts/testApi.js",
     "setup": "node scripts/setupEnv.js --ask",
+<<<<<<< HEAD
   
+=======
+    
+>>>>>>> 4894e497f226c1899ae74ca0813541e51f70fc8e
     "seed:priests": "node scripts/seedSamplePriests.js",
     "seed:temples": "node scripts/seedTemples.js"
   },
