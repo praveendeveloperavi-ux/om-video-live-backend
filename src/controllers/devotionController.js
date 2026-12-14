@@ -1,6 +1,7 @@
 // Devotion tab: content library, favourites, japa and meditation sessions (all in MongoDB)
 const mongoose = require('mongoose');
 const DevotionItem = require('../models/DevotionItem');
+const DailySong = require('../models/DailySong');
 const JapaSession = require('../models/JapaSession');
 const MeditationSession = require('../models/MeditationSession');
 const SavedItem = require('../models/SavedItem');
@@ -128,6 +129,7 @@ async function saveMeditation(req, res) {
   const s = await MeditationSession.create({
     user: req.user._id, minutes: Math.max(1, Math.round(seconds / 60)), seconds, plannedMinutes: planned,
     completed: seconds >= planned * 60, style: String(b.style || '').slice(0, 80), sound: String(b.sound || '').slice(0, 120),
+    ...(mongoose.isValidObjectId(b.styleId) && { styleId: b.styleId }),
   });
   res.status(201).json({ success: true, session: s, ...(await meditationTotals(req.user._id)) });
 }
@@ -146,5 +148,22 @@ async function meditationInfo(req, res) {
   res.json({ success: true, ...(await meditationTotals(req.user._id)) });
 }
 
+// GET /api/devotion/today-song?weekday=0-6  -> the song for the app's daily popup (no login needed).
+// The phone sends its own weekday, so the day changes at the user's midnight.
+async function todaySong(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const wd = Number.isInteger(Number(req.query.weekday)) && +req.query.weekday >= 0 && +req.query.weekday <= 6 ? +req.query.weekday : new Date().getDay();
+  const set = await DailySong.findOne({ weekday: wd }).lean();
+  let x = set?.item ? await DevotionItem.findOne({ _id: set.item, isActive: true }).lean() : null;
+  if (!x || !audioUrl(x.audio)) {
+    // nothing chosen, or its audio is missing: pick a bhajan with audio, a different one each weekday
+    const all = (await DevotionItem.find({ isActive: true, type: { $in: ['bhajan', 'mantra'] } }).sort({ sortOrder: 1 }).lean()).filter((i) => i.audio && audioUrl(i.audio));
+    x = all.length ? all[wd % all.length] : null;
+  }
+  const saved = req.user?._id ? await savedIds(req.user._id) : new Set();
+  res.json({ success: true, weekday: wd, item: x ? shape(x, saved) : null });
+}
+
 module.exports = {
+  todaySong,
   markDownload, home, listItems, getItem, saveItem, japaInfo, saveJapa, saveMeditation, meditationInfo };

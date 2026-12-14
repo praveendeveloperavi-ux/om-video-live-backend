@@ -11,6 +11,10 @@ router.use('/devotion', localizeResponse, require('./devotion'));
 router.use('/poojas', localizeResponse, require('./poojas'));
 router.use('/panchangam', require('./panchangam'));
 router.use('/videos', localizeResponse, require('./videos'));
+router.use('/slides', localizeResponse, require('./slides'));
+router.use('/meditation-styles', localizeResponse, require('./meditationStyles'));
+router.use('/pravachanalu', require('./pravachanalu')); // translated inside the controller
+router.use('/centres', localizeResponse, require('./centres'));
 router.use('/notifications', require('./notifications'));
 router.use('/priest', require('./priestPortal')); // priest portal (own profile)
 router.use('/admin', require('./admin')); // admin panel

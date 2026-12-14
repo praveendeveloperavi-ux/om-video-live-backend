@@ -76,4 +76,46 @@ function uploadVideo(req, res, next) {
   });
 }
 
-module.exports = { uploadVideo, uploadPhoto, uploadsDir: dir, uploadTemplePhoto, templeDir, uploadAudio, audioDir };
+// Home banner images (admin): stored in MongoDB, served at /uploads/slides/<name>. Wide images, up to 5 MB.
+const slideUpload = multer({
+  storage: fileStore.storage('slides', (req, file) => `${req.params.id}-${Date.now()}${EXT[file.mimetype]}`),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => (EXT[file.mimetype] ? cb(null, true) : cb(new ApiError(400, 'Please upload a JPG, PNG or WebP image'))),
+}).single('photo');
+function uploadSlideImage(req, res, next) {
+  slideUpload(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') return next(new ApiError(400, 'Image must be 5 MB or smaller'));
+    next(err.status ? err : new ApiError(400, err.message));
+  });
+}
+
+// Speaker photos (admin): stored in MongoDB, served at /uploads/speakers/<name>. Up to 5 MB.
+const speakerUpload = multer({
+  storage: fileStore.storage('speakers', (req, file) => `${req.params.id}-${Date.now()}${EXT[file.mimetype]}`),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => (EXT[file.mimetype] ? cb(null, true) : cb(new ApiError(400, 'Please upload a JPG, PNG or WebP image'))),
+}).single('photo');
+function uploadSpeakerPhoto(req, res, next) {
+  speakerUpload(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') return next(new ApiError(400, 'Photo must be 5 MB or smaller'));
+    next(err.status ? err : new ApiError(400, err.message));
+  });
+}
+
+// Ashram / annadanam photos (admin): stored in MongoDB, served at /uploads/centres/<name>. Up to 5 MB.
+const centreUpload = multer({
+  storage: fileStore.storage('centres', (req, file) => `${req.params.id}-${Date.now()}${EXT[file.mimetype]}`),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => (EXT[file.mimetype] ? cb(null, true) : cb(new ApiError(400, 'Please upload a JPG, PNG or WebP image'))),
+}).single('photo');
+function uploadCentrePhoto(req, res, next) {
+  centreUpload(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') return next(new ApiError(400, 'Photo must be 5 MB or smaller'));
+    next(err.status ? err : new ApiError(400, err.message));
+  });
+}
+
+module.exports = { uploadCentrePhoto, uploadSpeakerPhoto, uploadSlideImage, uploadVideo, uploadPhoto, uploadsDir: dir, uploadTemplePhoto, templeDir, uploadAudio, audioDir };

@@ -1,11 +1,13 @@
 const router = require('express').Router();
-const { protect } = require('../middleware/auth');
+const { protect, optionalAuth } = require('../middleware/auth');
 const c = require('../controllers/devotionController');
 
+// browsing the library works without a login (website); everything personal needs one
+router.get('/items', optionalAuth, c.listItems);
+router.get('/items/:id', optionalAuth, c.getItem);
+router.get('/today-song', optionalAuth, c.todaySong);
 router.use(protect);
 router.get('/home', c.home);
-router.get('/items', c.listItems);
-router.get('/items/:id', c.getItem);
 router.post('/items/:id/save', c.saveItem);
 router.post('/items/:id/download', c.markDownload);
 router.get('/japa', c.japaInfo);

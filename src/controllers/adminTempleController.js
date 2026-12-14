@@ -11,11 +11,13 @@ const { templeDir } = require('../middleware/upload');
 const { DEITY_GROUPS, COLLECTIONS } = Temple;
 
 const escape = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const TEXT = { name: 160, localName: 200, deity: 120, town: 80, district: 80, state: 60, phone: 20, website: 200, about: 3000, history: 5000, timings: 600, festivals: 1000, offerings: 1500, visitGuide: 3000 };
+const TEXT = { name: 160, localName: 200, deity: 120, town: 80, district: 80, state: 60, phone: 20, website: 200, videoUrl: 400, about: 3000, history: 5000, timings: 600, festivals: 1000, offerings: 1500, visitGuide: 3000 };
 // fields that can be translated
 const TR_TEXT = { name: 160, deity: 120, town: 80, district: 80, state: 60, about: 3000, history: 5000, timings: 600, festivals: 1000, offerings: 1500, visitGuide: 3000 };
 const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 
+// temple video: a YouTube video, or a direct https link to a video file
+const VIDEO_LINK = /^https:\/\/((www\.|m\.)?youtube\.com\/(watch\?|shorts\/|live\/|embed\/)|youtu\.be\/|[^\s]+\.(mp4|webm|mov|m3u8)(\?[^\s]*)?$)/i;
 // Clean one temple from the form or an import row. Throws with a readable message.
 function clean(b, { partial = false } = {}) {
   const out = {};
@@ -24,6 +26,7 @@ function clean(b, { partial = false } = {}) {
   }
   if (!partial || b.name !== undefined) if (!out.name || out.name.length < 3) throw new ApiError(400, 'Temple name is required');
   if (!partial || b.state !== undefined) if (!out.state) throw new ApiError(400, `State is required (${out.name || 'temple'})`);
+  if (out.videoUrl && !VIDEO_LINK.test(out.videoUrl)) throw new ApiError(400, `The video link must be a YouTube link or an https link to a video file (.mp4, .webm, .mov, .m3u8)${out.name ? ` (${out.name})` : ''}`);
   if (b.translations !== undefined) out.translations = cleanTranslations(b.translations, TR_TEXT) || {};
   if (b.deityGroup !== undefined) {
     const g = String(b.deityGroup || 'other').toLowerCase().trim();

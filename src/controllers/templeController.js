@@ -115,7 +115,7 @@ async function getTemple(req, res) {
     temple: {
       ...card(t, here, saved),
       images: t.images || [],
-      phone: t.phone || '', website: t.website || '',
+      phone: t.phone || '', website: t.website || '', videoUrl: t.videoUrl || '',
       about: t.about, history: t.history, timings: t.timings, festivals: t.festivals, offerings: t.offerings, visitGuide: t.visitGuide,
     },
     related,

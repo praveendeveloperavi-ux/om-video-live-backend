@@ -1,7 +1,7 @@
 const router = require('express').Router();
-const { protect } = require('../middleware/auth');
+const { protect, optionalAuth } = require('../middleware/auth');
 const { list } = require('../controllers/videoController');
 
-router.get('/', protect, list);
+router.get('/', optionalAuth, list);
 
 module.exports = router;

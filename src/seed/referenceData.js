@@ -11,6 +11,19 @@ const Pooja = require('../models/Pooja');
 const POOJAS = require('../data/poojas');
 const Video = require('../models/Video');
 const VIDEOS = require('../data/videos');
+const HeroSlide = require('../models/HeroSlide');
+const MeditationStyle = require('../models/MeditationStyle');
+const MEDITATION_STYLES = require('../data/meditationStyles');
+const SeedState = require('../models/SeedState');
+const Speaker = require('../models/Speaker');
+const SPEAKERS = require('../data/speakers');
+const Pravachanam = require('../models/Pravachanam');
+const Centre = require('../models/Centre');
+const CENTRES = require('../data/centres');
+const DailySong = require('../models/DailySong');
+const DAILY_SONGS = require('../data/dailySongs');
+const TEMPLE_VIDEOS = require('../data/templeVideos');
+const HERO_SLIDES = require('../data/heroSlides');
 const { refreshSamplePriests } = require('./samplePriests');
 
 const LANGUAGES = [
@@ -46,6 +59,91 @@ async function insertMissing(Model, items, keyFields) {
   return res.upsertedCount || 0;
 }
 
+// adds every item (one by one) and returns how many
+async function addAll(Model, items) {
+  for (const it of items) await Model.create(it);
+  return items.length;
+}
+
+// Meditation styles: a new database gets every starter style. An existing one gets starters from newer
+// batches once (and the "about" text for its older starters, where still empty). Deleted styles stay deleted.
+async function seedMeditationStyles() {
+  const state = await SeedState.findOne({ name: 'meditationStyles' }).lean();
+  const count = await MeditationStyle.countDocuments();
+  const done = state ? state.batch : count ? 1 : 0;
+  const latest = Math.max(...MEDITATION_STYLES.map((x) => x.batch || 1));
+  if (done >= latest) return 0;
+  let added = 0;
+  for (const { batch = 1, ...x } of MEDITATION_STYLES) {
+    if (batch <= done) {
+      if (x.about) await MeditationStyle.updateOne({ key: x.key, $or: [{ about: '' }, { about: { $exists: false } }] }, { $set: { about: x.about } });
+      continue;
+    }
+    if (await MeditationStyle.exists({ key: x.key })) continue;
+    await MeditationStyle.create(x); added++;
+  }
+  await SeedState.updateOne({ name: 'meditationStyles' }, { $set: { batch: latest } }, { upsert: true });
+  return added;
+}
+
+// Starter speaker profiles: added once; profiles the admin deletes don't come back
+async function seedSpeakers() {
+  if (await SeedState.exists({ name: 'speakers' })) return 0;
+  let added = 0;
+  for (const x of SPEAKERS) if (!(await Speaker.exists({ key: x.key }))) { await Speaker.create(x); added++; }
+  await SeedState.updateOne({ name: 'speakers' }, { $set: { batch: 1 } }, { upsert: true });
+  return added;
+}
+// Starter clips (links) for those speakers: added once, only for speakers still in the database
+async function seedSpeakerClips() {
+  if (await SeedState.exists({ name: 'speakerClips' })) return 0;
+  let added = 0;
+  for (const { speaker, ...x } of SPEAKERS.CLIPS) {
+    const sp = await Speaker.findOne({ key: speaker }).lean();
+    if (!sp || (await Pravachanam.exists({ key: x.key }))) continue;
+    await Pravachanam.create({ ...x, speaker: sp._id }); added++;
+  }
+  await SeedState.updateOne({ name: 'speakerClips' }, { $set: { batch: 1 } }, { upsert: true });
+  return added;
+}
+
+// Starter ashram and annadanam entries: added once; ones the admin deletes don't come back
+async function seedCentres() {
+  if (await SeedState.exists({ name: 'centres' })) return 0;
+  let added = 0;
+  for (const x of CENTRES) if (!(await Centre.exists({ key: x.key }))) { await Centre.create(x); added++; }
+  await SeedState.updateOne({ name: 'centres' }, { $set: { batch: 1 } }, { upsert: true });
+  return added;
+}
+
+// Starter song for each weekday: set once (after the devotion items exist); admin changes are kept
+async function seedDailySongs() {
+  if (await SeedState.exists({ name: 'dailySongs' })) return 0;
+  let added = 0;
+  for (const [wd, slug] of Object.entries(DAILY_SONGS)) {
+    if (await DailySong.exists({ weekday: Number(wd) })) continue;
+    const x = await DevotionItem.findOne({ slug }).lean();
+    if (x) { await DailySong.create({ weekday: Number(wd), item: x._id }); added++; }
+  }
+  await SeedState.updateOne({ name: 'dailySongs' }, { $set: { batch: 1 } }, { upsert: true });
+  return added;
+}
+
+// Starter temple videos: set once, only where the temple has no video
+async function seedTempleVideos() {
+  const BATCH = 2; // raise when the starter links change
+  if ((await SeedState.findOne({ name: 'templeVideos' }).lean())?.batch >= BATCH) return 0;
+  let n = 0;
+  const old = TEMPLE_VIDEOS.REPLACED || [];
+  for (const [slug, url] of Object.entries(TEMPLE_VIDEOS)) {
+    if (slug === 'REPLACED') continue;
+    const r = await Temple.updateOne({ slug, $or: [{ videoUrl: '' }, { videoUrl: { $exists: false } }, { videoUrl: { $in: old } }] }, { $set: { videoUrl: url } });
+    n += r.modifiedCount || 0;
+  }
+  await SeedState.updateOne({ name: 'templeVideos' }, { $set: { batch: BATCH } }, { upsert: true });
+  return n;
+}
+
 async function ensureReferenceData() {
   const added = {
     languages: await insertMissing(Language, LANGUAGES, ['code']),
@@ -55,8 +153,17 @@ async function ensureReferenceData() {
     poojas: await insertMissing(Pooja, POOJAS.map((p, i) => ({ ...p, sortOrder: i + 1 })), ['slug']),
     devotion: await insertMissing(DevotionItem, DEVOTION.ITEMS, ['slug']),
     videos: await insertMissing(Video, VIDEOS, ['slug']),
+    // banner slides: only when there are none, so slides the admin deleted don't come back
+    slides: (await HeroSlide.countDocuments()) ? 0 : await addAll(HeroSlide, HERO_SLIDES),
+    meditationStyles: await seedMeditationStyles(),
+    speakers: await seedSpeakers(),
+    speakerClips: await seedSpeakerClips(),
+    centres: await seedCentres(),
+    dailySongs: await seedDailySongs(),
     temples: await insertMissing(Temple, TEMPLES.map((t) => ({ ...t, source: 'seed' })), ['slug']),
+    templeVideos: 0, // set below, after the temples exist
   };
+  added.templeVideos = await seedTempleVideos();
   // starter items saved before their recording was added: attach the audio once (admin uploads are kept)
   for (const x of DEVOTION.ITEMS.filter((i) => i.audio)) {
     await DevotionItem.updateOne({ slug: x.slug, $or: [{ audio: '' }, { audio: { $exists: false } }] }, { $set: { audio: x.audio, duration: x.duration || '' } });

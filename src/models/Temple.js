@@ -17,6 +17,7 @@ const templeSchema = new mongoose.Schema(
     geo: { lat: { type: Number, min: -90, max: 90 }, lng: { type: Number, min: -180, max: 180 } },
     phone: { type: String, trim: true, default: '' },
     website: { type: String, trim: true, default: '' },
+    videoUrl: { type: String, trim: true, default: '' }, // YouTube link or a direct video file link, shown on the temple page
     about: { type: String, default: '' },
     history: { type: String, default: '' },
     timings: { type: String, default: '' },
