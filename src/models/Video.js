@@ -15,4 +15,5 @@ const schema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+schema.plugin(require('../services/autoTranslate').plugin); // fills other languages automatically
 module.exports = mongoose.model('Video', schema);

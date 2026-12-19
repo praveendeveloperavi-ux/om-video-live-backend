@@ -1,3 +1,4 @@
+const { langOf } = require('../utils/translations');
 // Priests for the mobile app. All data comes from the `users` collection (role: 'priest').
 const mongoose = require('mongoose');
 const User = require('../models/User');
@@ -21,8 +22,22 @@ const hasGeo = (g) => g && Number.isFinite(g.lat) && Number.isFinite(g.lng);
 const NEARBY_KM = 50;
 
 // Public shape: no phone numbers or UPI IDs here
-function toPublic(u) {
+// the priest's text in the app's language (auto-translated), or as they wrote it
+function toPublic(u, lang = 'en') {
   const p = u.priestProfile || {};
+  const tr = u.priestTranslations?.[lang] || {};
+  const pick = (k, v) => (typeof tr[k] === 'string' && tr[k]) || v;
+  return {
+    ...toPublicRaw(u, p),
+    name: pick('name', u.name),
+    bio: pick('bio', p.bio || ''),
+    city: pick('city', p.city || ''),
+    tradition: pick('tradition', p.tradition || ''),
+    education: pick('education', p.education || ''),
+    services: Array.isArray(tr.services) && tr.services.some(Boolean) ? (p.services || []).map((x, i) => tr.services[i] || x) : p.services || [],
+  };
+}
+function toPublicRaw(u, p) {
   return {
     _id: u._id,
     name: u.name,
@@ -73,11 +88,11 @@ async function listPriests(req, res) {
     : { 'priestProfile.rating': -1, 'priestProfile.reviewCount': -1 };
 
   const priests = await User.find(filter).sort(sort).limit(useGps ? 500 : 100).lean();
-  if (!useGps) return res.json({ success: true, items: priests.map(toPublic) });
+  if (!useGps) return res.json({ success: true, items: priests.map((u) => toPublic(u, langOf(req))) });
 
   const items = priests
     .filter((u) => hasGeo(u.priestProfile?.geo))
-    .map((u) => ({ ...toPublic(u), distanceKm: Math.round(distanceKm(here, u.priestProfile.geo) * 10) / 10 }))
+    .map((u) => ({ ...toPublic(u, langOf(req)), distanceKm: Math.round(distanceKm(here, u.priestProfile.geo) * 10) / 10 }))
     .filter((x) => x.distanceKm <= NEARBY_KM)
     .sort((a, b) => a.distanceKm - b.distanceKm)
     .slice(0, 100);
@@ -89,7 +104,7 @@ async function getPriest(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Priest not found');
   const priest = await User.findOne({ ...LISTED, _id: req.params.id }).lean();
   if (!priest) throw new ApiError(404, 'Priest not found');
-  res.json({ success: true, priest: toPublic(priest) });
+  res.json({ success: true, priest: toPublic(priest, langOf(req)) });
 }
 
 // POST /api/priests/:id/call  body: { source?: 'list' | 'profile' }

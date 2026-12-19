@@ -13,7 +13,7 @@ const filled = (v) => v != null && v !== '' && !(Array.isArray(v) && !v.length);
 function localize(doc, lang) {
   if (!doc || typeof doc !== 'object') return doc;
   const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc;
-  const { translations, ...rest } = plain;
+  const { translations, translationsAuto, ...rest } = plain;
   const tr = lang !== 'en' ? translations?.[lang] : null;
   if (!tr) return rest;
   const out = { ...rest };

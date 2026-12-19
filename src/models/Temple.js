@@ -38,6 +38,7 @@ const templeSchema = new mongoose.Schema(
 );
 templeSchema.index({ name: 'text', localName: 'text', deity: 'text', town: 'text', district: 'text', state: 'text' });
 
+templeSchema.plugin(require('../services/autoTranslate').plugin); // fills other languages automatically
 module.exports = mongoose.model('Temple', templeSchema);
 module.exports.DEITY_GROUPS = DEITY_GROUPS;
 module.exports.COLLECTIONS = COLLECTIONS;

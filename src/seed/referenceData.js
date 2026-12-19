@@ -86,6 +86,26 @@ async function seedMeditationStyles() {
   return added;
 }
 
+// Starter background sounds for the starter styles: once per database, only where admin hasn't set any
+async function seedMeditationSounds() {
+  if (await SeedState.exists({ name: 'meditationSounds' })) return 0;
+  const DevotionItem = require('../models/DevotionItem');
+  const map = MEDITATION_STYLES.STARTER_SOUNDS || {};
+  const slugs = [...new Set(Object.values(map).flat().filter((v) => v !== 'om'))];
+  const items = await DevotionItem.find({ slug: { $in: slugs } }, 'slug').lean();
+  const idOf = Object.fromEntries(items.map((x) => [x.slug, String(x._id)]));
+  let n = 0;
+  for (const [key, list] of Object.entries(map)) {
+    const sounds = list.map((v) => (v === 'om' ? 'om' : idOf[v])).filter(Boolean);
+    const style = await MeditationStyle.findOne({ key }).lean();
+    if (!style || (style.sounds && style.sounds.length)) continue; // admin already chose sounds
+    await MeditationStyle.updateOne({ _id: style._id }, { $set: { sounds } });
+    n++;
+  }
+  await SeedState.updateOne({ name: 'meditationSounds' }, { $set: { batch: 1 } }, { upsert: true });
+  return n;
+}
+
 // Starter speaker profiles: added once; profiles the admin deletes don't come back
 async function seedSpeakers() {
   if (await SeedState.exists({ name: 'speakers' })) return 0;
@@ -156,6 +176,7 @@ async function ensureReferenceData() {
     // banner slides: only when there are none, so slides the admin deleted don't come back
     slides: (await HeroSlide.countDocuments()) ? 0 : await addAll(HeroSlide, HERO_SLIDES),
     meditationStyles: await seedMeditationStyles(),
+    meditationSounds: await seedMeditationSounds(),
     speakers: await seedSpeakers(),
     speakerClips: await seedSpeakerClips(),
     centres: await seedCentres(),

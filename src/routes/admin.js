@@ -10,9 +10,19 @@ const centres = require('../controllers/centreController');
 const dailySongs = require('../controllers/dailySongController');
 const videos = require('../controllers/videoController');
 const content = require('../controllers/adminContentController');
+const autoTr = require('../services/autoTranslate');
 
 router.use(protect, authorize('admin'));
+
+// the logged-in admin's own profile
+const adminProfile = require('../controllers/adminProfileController');
+router.get('/profile', adminProfile.getProfile);
+router.patch('/profile', adminProfile.updateProfile);
 router.get('/priests', listPriests);
+
+// automatic translation into all app languages
+router.get('/translate/status', (req, res) => res.json(autoTr.getStatus()));
+router.post('/translate/all', async (req, res) => res.json(await autoTr.translateAll({ force: req.body?.force === true })));
 router.patch('/priests/:id/approval', setApproval);
 
 router.get('/temples', temples.list);
@@ -47,6 +57,12 @@ router.delete('/slides/:id', slides.remove);
 router.post('/slides/:id/image', uploadSlideImage, slides.upload);
 
 // meditation styles
+// meditation songs (uploads) offered as background sounds by the styles
+router.get('/meditation-sounds', medStyles.listSongs);
+router.post('/meditation-sounds', medStyles.createSong);
+router.patch('/meditation-sounds/:id', medStyles.updateSong);
+router.post('/meditation-sounds/:id/audio', uploadAudio, medStyles.uploadSong);
+router.delete('/meditation-sounds/:id', medStyles.removeSong);
 router.get('/meditation-styles', medStyles.adminList);
 router.post('/meditation-styles', medStyles.create);
 router.put('/meditation-styles/order', medStyles.reorder);

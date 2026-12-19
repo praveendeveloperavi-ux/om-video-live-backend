@@ -1,4 +1,5 @@
 // Devotion tab: content library, favourites, japa and meditation sessions (all in MongoDB)
+const { langOf } = require('../utils/translations');
 const mongoose = require('mongoose');
 const DevotionItem = require('../models/DevotionItem');
 const DailySong = require('../models/DailySong');
@@ -89,8 +90,11 @@ async function japaInfo(req, res) {
     JapaSession.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(30).lean(),
     JapaSession.aggregate([{ $match: { user: req.user._id, createdAt: { $gte: today } } }, { $group: { _id: null, n: { $sum: '$count' } } }]),
     JapaSession.aggregate([{ $match: { user: req.user._id } }, { $group: { _id: null, n: { $sum: '$count' }, malas: { $sum: '$malas' } } }]),
-    DevotionItem.find({ type: 'mantra', isActive: true }, 'title audio').sort({ sortOrder: 1 }).lean(),
+    DevotionItem.find({ type: 'mantra', isActive: true }, 'title audio translations').sort({ sortOrder: 1 }).lean(),
   ]);
+  // mantra names in the app's language (auto-translated or entered by admin)
+  const lang = langOf(req);
+  for (const m of libMantras) m.title = (lang !== 'en' && m.translations?.[lang]?.title) || m.title;
   res.json({
     success: true,
     // mantras added by admin; the starter list is used only when none are added yet
@@ -167,3 +171,4 @@ async function todaySong(req, res) {
 module.exports = {
   todaySong,
   markDownload, home, listItems, getItem, saveItem, japaInfo, saveJapa, saveMeditation, meditationInfo };
+module.exports.audioUrl = audioUrl; // shared with meditation styles

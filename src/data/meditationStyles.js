@@ -71,3 +71,10 @@ module.exports = [
     bn: ['ট্রান্সেনডেন্টাল মেডিটেশন', 'সহজ নীরব মন্ত্র ধ্যান, দিনে দুবার ২০ মিনিট'], gu: ['ટ્રાન્સેન્ડેન્ટલ મેડિટેશન', 'સહજ મૌન મંત્ર ધ્યાન, દિવસમાં બે વાર 20 મિનિટ'],
   }, 'Transcendental Meditation (TM) was brought to the world by Maharishi Mahesh Yogi. You sit comfortably with the eyes closed and silently repeat a personal mantra without effort or concentration, for about 20 minutes, twice a day. The mantra and method are given only by a certified TM teacher in a personal course, so learn it from them; until then, sit quietly for 20 minutes with closed eyes.', 2),
 ];
+
+// Starter background sounds per style ('om' = built-in Om chant; others are devotion item slugs). Added once.
+module.exports.STARTER_SOUNDS = {
+  soHum: ['om', 'other_gayatri_surya'], heart: ['om'], sandhya: ['om', 'other_gayatri_surya'],
+  nadiShodhana: ['om'], bhramari: ['om'], omkar: ['om'], trataka: ['om'], yogaNidra: ['om', 'bh_achyutam_keshavam'],
+  isha: ['om', 'shiva_maha_mrityunjaya'], artOfLiving: ['om'], transcendental: ['om'],
+};

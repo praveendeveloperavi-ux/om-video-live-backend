@@ -123,6 +123,7 @@ userSchema.methods.toJSON = function toJSON() {
   return obj;
 };
 
+userSchema.plugin(require('../services/autoTranslate').plugin, { priest: true }); // priest profile in every language
 module.exports = mongoose.model('User', userSchema);
 module.exports.ROLES = ROLES;
 module.exports.GENDERS = GENDERS;
