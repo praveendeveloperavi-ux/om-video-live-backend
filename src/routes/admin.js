@@ -16,6 +16,7 @@ router.use(protect, authorize('admin'));
 
 // the logged-in admin's own profile
 const adminProfile = require('../controllers/adminProfileController');
+router.get('/stats', require('../controllers/adminStatsController').getStats);
 router.get('/profile', adminProfile.getProfile);
 router.patch('/profile', adminProfile.updateProfile);
 router.get('/priests', listPriests);
