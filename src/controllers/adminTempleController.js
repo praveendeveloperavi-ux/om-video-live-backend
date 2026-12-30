@@ -134,6 +134,26 @@ async function removePhoto(req, res) {
   res.json({ success: true, temple: t });
 }
 
+// DELETE /api/admin/temples/:id  ->  removes the temple for good, with its photos and users' saved copies.
+// A built-in temple is remembered as deleted so the server does not add it back on restart.
+async function remove(req, res) {
+  const t = await byId(req.params.id);
+  for (const url of t.images || []) {
+    const name = path.basename(url);
+    fs.promises.unlink(path.join(templeDir, name)).catch(() => {});
+    fileStore.remove(`temples/${name}`).catch(() => {});
+  }
+  await require('../models/SavedItem').deleteMany({ contentType: 'temple', contentId: t._id }).catch(() => {});
+  if (t.slug) {
+    const SeedState = require('../models/SeedState');
+    const state = await SeedState.findOne({ name: 'deletedTemples' }).lean();
+    const slugs = [...new Set([...((state && state.slugs) || []), t.slug])];
+    await SeedState.updateOne({ name: 'deletedTemples' }, { $set: { slugs } }, { upsert: true });
+  }
+  await Temple.deleteOne({ _id: t._id });
+  res.json({ success: true, deleted: t._id });
+}
+
 // POST /api/admin/temples/import  body: { rows: [...] }  ->  adds new temples, updates ones with the same slug
 async function importTemples(req, res) {
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
@@ -154,4 +174,4 @@ async function importTemples(req, res) {
   res.json({ success: true, ...result });
 }
 
-module.exports = { list, create, update, addPhoto, removePhoto, importTemples };
+module.exports = { list, create, update, addPhoto, removePhoto, remove, importTemples };

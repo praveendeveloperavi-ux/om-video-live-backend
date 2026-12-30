@@ -27,6 +27,7 @@ const SPECS = {
   HeroSlide: { fields: ['title', 'subtitle', 'buttonText'] },
   MeditationStyle: { fields: ['name', 'description', 'about'] },
   MeditationSound: { fields: ['title'] },
+  PoojaCategory: { fields: ['name'] },
   Speaker: { fields: ['name', 'title', 'bio'] },
   Pravachanam: { fields: ['title', 'description'] },
   // priest profiles (User with role priest): the priest's own text stays as typed, every other language

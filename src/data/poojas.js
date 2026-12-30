@@ -193,4 +193,9 @@ const POOJAS = [
       ['Mangalya Dharanam', 'The husband ties the mangalasutram again; talambralu are showered.'])),
 ];
 
+// Varalakshmi Vratham is a nomu; the other nomulu (vows) follow the poojas
+const v = POOJAS.find((x) => x.slug === 'varalakshmi-vratham');
+if (v) v.category = 'nomu';
+POOJAS.push(...require('./nomulu'));
+
 module.exports = POOJAS;

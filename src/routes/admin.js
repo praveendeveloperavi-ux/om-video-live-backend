@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const { protect, authorize } = require('../middleware/auth');
-const { listPriests, setApproval } = require('../controllers/adminPriestController');
+const { listPriests, getPriest, setApproval, removePriest } = require('../controllers/adminPriestController');
 const temples = require('../controllers/adminTempleController');
 const { uploadTemplePhoto, uploadAudio, uploadVideo, uploadSlideImage, uploadSpeakerPhoto, uploadCentrePhoto } = require('../middleware/upload');
 const slides = require('../controllers/heroController');
@@ -24,11 +24,14 @@ router.get('/priests', listPriests);
 router.get('/translate/status', (req, res) => res.json(autoTr.getStatus()));
 router.post('/translate/all', async (req, res) => res.json(await autoTr.translateAll({ force: req.body?.force === true })));
 router.patch('/priests/:id/approval', setApproval);
+router.get('/priests/:id', getPriest);
+router.delete('/priests/:id', removePriest);
 
 router.get('/temples', temples.list);
 router.post('/temples', temples.create);
 router.post('/temples/import', temples.importTemples);
 router.patch('/temples/:id', temples.update);
+router.delete('/temples/:id', temples.remove);
 router.post('/temples/:id/photo', uploadTemplePhoto, temples.addPhoto);
 router.delete('/temples/:id/photo', temples.removePhoto);
 
@@ -38,6 +41,10 @@ router.patch('/devotion/:id', content.updateDevotion);
 router.post('/devotion/:id/audio', uploadAudio, content.uploadDevotionAudio);
 router.delete('/devotion/:id/audio', content.removeDevotionAudio);
 
+router.get('/pooja-categories', content.listPoojaCategories);
+router.post('/pooja-categories', content.createPoojaCategory);
+router.patch('/pooja-categories/:id', content.updatePoojaCategory);
+router.delete('/pooja-categories/:id', content.removePoojaCategory);
 router.get('/poojas', content.listPoojasAdmin);
 router.post('/poojas', content.createPooja);
 router.patch('/poojas/:id', content.updatePooja);

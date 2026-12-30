@@ -1,13 +1,14 @@
 // Poojas, vratams, homams and samskaras with items and step-by-step vidhanam
 const mongoose = require('mongoose');
-const CATEGORIES = ['pooja', 'vratham', 'homam', 'abhishekam', 'samskara', 'shanti'];
+// starter categories only; the live list is managed by the admin (PoojaCategory)
+const CATEGORIES = ['pooja', 'vratham', 'nomu', 'homam', 'abhishekam', 'samskara', 'shanti'];
 const schema = new mongoose.Schema(
   {
     slug: { type: String, required: true, unique: true },
     name: { type: String, required: true },
     localName: { type: String, default: '' },
     deity: { type: String, default: '' },
-    category: { type: String, enum: CATEGORIES, default: 'pooja', index: true },
+    category: { type: String, default: 'pooja', trim: true, index: true }, // a PoojaCategory key (admin-managed)
     duration: { type: String, default: '' },
     brief: { type: String, default: '' },
     significance: { type: String, default: '' },

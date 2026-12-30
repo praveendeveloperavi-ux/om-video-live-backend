@@ -87,6 +87,51 @@ async function seedMeditationStyles() {
 }
 
 // Starter background sounds for the starter styles: once per database, only where admin hasn't set any
+// Pooja categories: the starter list is added once; after that only the admin changes them
+async function seedPoojaCategories() {
+  if (await SeedState.exists({ name: 'poojaCategories' })) return 0;
+  const PoojaCategory = require('../models/PoojaCategory');
+  const n = await insertMissing(PoojaCategory, require('../data/poojaCategories'), ['key']);
+  await SeedState.updateOne({ name: 'poojaCategories' }, { $set: { batch: 1 } }, { upsert: true });
+  return n;
+}
+
+// Varalakshmi Vratham moves into the new Nomulu group once (unless the admin already changed its group)
+async function moveVaralakshmiToNomulu() {
+  if (await SeedState.exists({ name: 'nomulu' })) return 0;
+  const r = await Pooja.updateOne({ slug: 'varalakshmi-vratham', category: 'vratham' }, { $set: { category: 'nomu' } });
+  await SeedState.updateOne({ name: 'nomulu' }, { $set: { batch: 1 } }, { upsert: true });
+  return r.modifiedCount || 0;
+}
+
+// Built-in temples, minus any the admin deleted (so they are not added back on restart).
+async function templesToSeed() {
+  const state = await SeedState.findOne({ name: 'deletedTemples' }).lean();
+  const gone = new Set((state && state.slugs) || []);
+  return TEMPLES.filter((t) => !gone.has(t.slug)).map((t) => ({ ...t, source: 'seed' }));
+}
+
+// Built-in temples already in the database get the fuller detail-page text once.
+// Only empty fields are filled, and "about" only if it still holds the old short text (admin edits are kept).
+async function fillTempleDetails() {
+  if (await SeedState.exists({ name: 'templeDetails' })) return 0;
+  const short = TEMPLES.SHORT_ABOUT || {};
+  const saved = await Temple.find({ slug: { $in: TEMPLES.map((t) => t.slug) } }).lean();
+  const bySlug = Object.fromEntries(TEMPLES.map((t) => [t.slug, t]));
+  let n = 0;
+  for (const cur of saved) {
+    const t = bySlug[cur.slug];
+    const set = {};
+    for (const k of ['timings', 'offerings', 'history', 'visitGuide']) if (t[k] && !String(cur[k] || '').trim()) set[k] = t[k];
+    if (t.about && short[cur.slug] && String(cur.about || '').trim() === short[cur.slug].trim()) set.about = t.about;
+    if (!Object.keys(set).length) continue;
+    await Temple.updateOne({ _id: cur._id }, { $set: set });
+    n += 1;
+  }
+  await SeedState.updateOne({ name: 'templeDetails' }, { $set: { batch: 1 } }, { upsert: true });
+  return n;
+}
+
 async function seedMeditationSounds() {
   if (await SeedState.exists({ name: 'meditationSounds' })) return 0;
   const DevotionItem = require('../models/DevotionItem');
@@ -128,11 +173,23 @@ async function seedSpeakerClips() {
 }
 
 // Starter ashram and annadanam entries: added once; ones the admin deletes don't come back
+// Each batch of starter centres is added once; centres the admin deleted are not brought back.
+const CENTRE_BATCHES = [CENTRES.map((x) => ({ ...x, batch: 1 })), require('../data/centresMore'), require('../data/centresSeva')];
 async function seedCentres() {
-  if (await SeedState.exists({ name: 'centres' })) return 0;
+  const state = await SeedState.findOne({ name: 'centres' }).lean();
+  const done = (state && state.batch) || 0;
+  if (done >= CENTRE_BATCHES.length) return 0;
   let added = 0;
-  for (const x of CENTRES) if (!(await Centre.exists({ key: x.key }))) { await Centre.create(x); added++; }
-  await SeedState.updateOne({ name: 'centres' }, { $set: { batch: 1 } }, { upsert: true });
+  for (let b = done; b < CENTRE_BATCHES.length; b += 1) {
+    let order = (await Centre.findOne({}, 'sortOrder').sort({ sortOrder: -1 }).lean())?.sortOrder || 0;
+    for (const { batch, ...x } of CENTRE_BATCHES[b]) {
+      if (await Centre.exists({ key: x.key })) continue;
+      order += 1;
+      await Centre.create({ sortOrder: order, ...x });
+      added++;
+    }
+  }
+  await SeedState.updateOne({ name: 'centres' }, { $set: { batch: CENTRE_BATCHES.length } }, { upsert: true });
   return added;
 }
 
@@ -181,9 +238,12 @@ async function ensureReferenceData() {
     speakerClips: await seedSpeakerClips(),
     centres: await seedCentres(),
     dailySongs: await seedDailySongs(),
-    temples: await insertMissing(Temple, TEMPLES.map((t) => ({ ...t, source: 'seed' })), ['slug']),
+    temples: await insertMissing(Temple, await templesToSeed(), ['slug']),
     templeVideos: 0, // set below, after the temples exist
   };
+  added.templeDetails = await fillTempleDetails();
+  added.nomuluMoved = await moveVaralakshmiToNomulu();
+  added.poojaCategories = await seedPoojaCategories();
   added.templeVideos = await seedTempleVideos();
   // starter items saved before their recording was added: attach the audio once (admin uploads are kept)
   for (const x of DEVOTION.ITEMS.filter((i) => i.audio)) {

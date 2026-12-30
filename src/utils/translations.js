@@ -27,7 +27,7 @@ function localizeResponse(req, res, next) {
   const json = res.json.bind(res);
   res.json = (body) => {
     if (body && typeof body === 'object') {
-      for (const k of ['items', 'related', 'nearby']) if (Array.isArray(body[k])) body[k] = body[k].map((x) => localize(x, lang));
+      for (const k of ['items', 'related', 'nearby', 'categories']) if (Array.isArray(body[k])) body[k] = body[k].map((x) => localize(x, lang));
       for (const k of ['item', 'pooja', 'temple']) if (body[k] && typeof body[k] === 'object') body[k] = localize(body[k], lang);
     }
     return json(body);

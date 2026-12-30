@@ -5,6 +5,7 @@ const path = require('path');
 const mongoose = require('mongoose');
 const DevotionItem = require('../models/DevotionItem');
 const Pooja = require('../models/Pooja');
+const PoojaCategory = require('../models/PoojaCategory');
 const fileStore = require('../utils/fileStore');
 const ApiError = require('../utils/ApiError');
 const { audioDir } = require('../middleware/upload');
@@ -127,10 +128,7 @@ function cleanPooja(b, partial) {
   const out = {};
   for (const [k, max] of Object.entries(PJ_TEXT)) if (b[k] !== undefined) out[k] = str(b[k], max);
   if (!partial || b.name !== undefined) if (!out.name || out.name.length < 3) throw new ApiError(400, 'Pooja name is required');
-  if (b.category !== undefined) {
-    if (!Pooja.CATEGORIES.includes(b.category)) throw new ApiError(400, 'Unknown category');
-    out.category = b.category;
-  }
+  if (b.category !== undefined) out.category = str(b.category, 60);
   if (b.items !== undefined) {
     const list = (Array.isArray(b.items) ? b.items : String(b.items).split('\n')).map((x) => str(x, 200)).filter(Boolean);
     if (list.length > 100) throw new ApiError(400, 'At most 100 items');
@@ -152,10 +150,16 @@ async function listPoojasAdmin(req, res) {
   const q = str(req.query.search, 80);
   if (q) { const rx = new RegExp(escape(q), 'i'); filter.$or = [{ name: rx }, { localName: rx }, { deity: rx }]; }
   const items = await Pooja.find(filter).sort({ sortOrder: 1, name: 1 }).lean();
-  res.json({ success: true, items, categories: Pooja.CATEGORIES });
+  const categories = await PoojaCategory.find({}).sort({ sortOrder: 1, name: 1 }).lean();
+  res.json({ success: true, items, categories });
+}
+async function checkCategory(key) {
+  if (key === undefined) return;
+  if (!(await PoojaCategory.exists({ key }))) throw new ApiError(400, 'Pick a category from the list (add new ones under Categories)');
 }
 async function createPooja(req, res) {
   const data = cleanPooja(req.body, false);
+  await checkCategory(data.category);
   const max = await Pooja.findOne({}, 'sortOrder').sort({ sortOrder: -1 }).lean();
   const p = await Pooja.create({ sortOrder: (max?.sortOrder || 0) + 1, ...data, slug: await uniqueSlug(Pooja, data.name) });
   if (p.isActive !== false) notify({ type: 'pooja', refId: p.slug, name: p.name, names: Object.fromEntries(Object.entries(p.translations || {}).map(([l, x]) => [l, x.name]).filter(([, v]) => v)) });
@@ -163,9 +167,51 @@ async function createPooja(req, res) {
 }
 async function updatePooja(req, res) {
   const p = await byId(Pooja, req.params.id);
-  Object.assign(p, cleanPooja(req.body, true));
+  const data = cleanPooja(req.body, true);
+  await checkCategory(data.category);
+  Object.assign(p, data);
   await p.save();
   res.json({ success: true, pooja: p });
 }
 
-module.exports = { listDevotion, createDevotion, updateDevotion, uploadDevotionAudio, removeDevotionAudio, listPoojasAdmin, createPooja, updatePooja };
+// ---------- Pooja categories (admin-managed; the app shows only these) ----------
+const catKey = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+async function listPoojaCategories(req, res) {
+  const [cats, all] = await Promise.all([
+    PoojaCategory.find({}).sort({ sortOrder: 1, name: 1 }).lean(),
+    Pooja.find({}, 'category').lean(),
+  ]);
+  const used = {};
+  for (const p of all) used[p.category] = (used[p.category] || 0) + 1;
+  res.json({ success: true, items: cats.map((c) => ({ ...c, poojaCount: used[c.key] || 0 })) });
+}
+async function createPoojaCategory(req, res) {
+  const name = str(req.body?.name, 60);
+  if (!name || name.length < 2) throw new ApiError(400, 'Category name is required');
+  let key = catKey(name) || 'category';
+  for (let i = 2; await PoojaCategory.exists({ key }); i += 1) key = `${catKey(name)}-${i}`;
+  const max = await PoojaCategory.findOne({}, 'sortOrder').sort({ sortOrder: -1 }).lean();
+  const c = await PoojaCategory.create({ key, name, sortOrder: (max?.sortOrder || 0) + 1, isActive: req.body?.isActive !== false });
+  res.status(201).json({ success: true, category: c });
+}
+async function updatePoojaCategory(req, res) {
+  const c = await byId(PoojaCategory, req.params.id);
+  if (req.body?.name !== undefined) {
+    const name = str(req.body.name, 60);
+    if (!name || name.length < 2) throw new ApiError(400, 'Category name is required');
+    if (name !== c.name) { c.name = name; c.translations = {}; } // translated again automatically
+  }
+  if (req.body?.isActive !== undefined) c.isActive = req.body.isActive === true || req.body.isActive === 'true';
+  if (req.body?.sortOrder !== undefined) c.sortOrder = Number(req.body.sortOrder) || 0;
+  await c.save();
+  res.json({ success: true, category: c });
+}
+async function removePoojaCategory(req, res) {
+  const c = await byId(PoojaCategory, req.params.id);
+  const n = await Pooja.countDocuments({ category: c.key });
+  if (n) throw new ApiError(400, `${n} pooja${n > 1 ? 's are' : ' is'} in “${c.name}”. Move ${n > 1 ? 'them' : 'it'} to another category first, or hide the category instead.`);
+  await PoojaCategory.deleteOne({ _id: c._id });
+  res.json({ success: true, deleted: c._id });
+}
+
+module.exports = { listPoojaCategories, createPoojaCategory, updatePoojaCategory, removePoojaCategory, listDevotion, createDevotion, updateDevotion, uploadDevotionAudio, removeDevotionAudio, listPoojasAdmin, createPooja, updatePooja };

@@ -314,4 +314,17 @@ const TEMPLES = LINES.trim().split('\n').map((line) => {
   };
 });
 
+// Fuller detail-page text (templeDetails/): "about" gets more sentences; the other fields are only
+// filled where the short list had nothing.
+const DETAILS = require('./templeDetails');
+const SHORT_ABOUT = {};
+for (const t of TEMPLES) {
+  const d = DETAILS[t.slug];
+  if (!d) continue;
+  SHORT_ABOUT[t.slug] = t.about;
+  if (d.more) t.about = `${t.about} ${d.more}`.trim();
+  for (const k of ['timings', 'offerings', 'history', 'visitGuide']) if (d[k] && !t[k]) t[k] = d[k];
+}
+
 module.exports = TEMPLES;
+module.exports.SHORT_ABOUT = SHORT_ABOUT; // the old short text, to spot temples still holding it in the database
